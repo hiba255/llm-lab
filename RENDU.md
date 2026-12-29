@@ -19,7 +19,7 @@
 - 1.3 : nouveau dépôt `hiba255/llm-lab` créé depuis le modèle de l'enseignant (`nevermind78/llm-lab`), en public. L'ancien dépôt a été renommé `llm-lab-ancien`.
 - 1.4 : vérification du compte.
 
-📸 **Sortie des trois commandes de vérification** (numéro de compte, `Stack with id llm-lab does not exist`, ligne vide pour ECR) :
+**Sortie des trois commandes de vérification** (numéro de compte, `Stack with id llm-lab does not exist`, ligne vide pour ECR) :
 
 ![Étape 1.2 — nettoyage](captures/01-etape1-1.2-nettoyage.png)
 
@@ -33,7 +33,7 @@
 - Tâche 1 : `aws cloudformation deploy` → `Successfully created/updated stack - llm-lab`.
 - Tâche 2 : le journal `/var/log/llm-lab-setup.log` se termine par `verifying sha256 digest`, `writing manifest`, `success`. L'interface répond sans aucune commande d'installation.
 
-📸 **Sortie de `describe-stacks`** (InstanceId et Url) :
+**Sortie de `describe-stacks`** (InstanceId et Url) :
 
 ![Tâche 0 — dépôt ECR](captures/03-etape2-t0-ecr.png)
 
@@ -43,7 +43,7 @@
 
 ![Tâche 1 — sortie de describe-stacks](captures/06-etape2-t1-describe-stacks.png)
 
-📸 **L'interface qui répond à une question** (« Explique le cloud en une phrase. », 35,7 s, 7 caractères/s) :
+**L'interface qui répond à une question** (« Explique le cloud en une phrase. », 35,7 s, 7 caractères/s) :
 
 ![Tâche 2 — Session Manager](captures/07-etape2-t2-session-manager.png)
 
@@ -87,7 +87,7 @@ Autres avantages : la suppression est complète (`delete-stack` supprime aussi l
 - Tâche 4 : `MAX_CARACTERES` passé à `400000` (commit `99d7db8`) → `test` en échec, `deploy` ignoré, la version en service est restée `8fcafda`. Valeur remise à `4000` (commit `121c221`) → pipeline vert, nouvelle version déployée.
 - Tâche 5 : relance de l'exécution du commit `875b91c` → l'ancien titre et la version `875b91c` sont revenus ; relance de l'exécution `121c221` → retour à la dernière version.
 
-📸 **Historique de l'onglet Actions** (exécution rouge de la tâche 4 et exécutions vertes) :
+**Historique de l'onglet Actions** (exécution rouge de la tâche 4 et exécutions vertes) :
 
 ![Tâche 1 — téléchargement de l'exécuteur](captures/10-etape3-t1-runner-download.png)
 
@@ -140,7 +140,7 @@ Le pipeline serait vert alors que le site est cassé : `docker compose up -d` la
 - Tâche 3 : modèle `eps-assistant:latest` créé dans Ollama (2,0 Go).
 - Tâche 4 : `.env` passé à `MODEL=eps-assistant` avec le `SYSTEM_PROMPT` de l'école. Les quatre réponses attendues sont exactes (adresse, 7 849 DT en trois tranches, cinq parcours, réponse générale sur le cloud).
 
-📸 **En-tête « eps-assistant · modèle prêt »** et réponses :
+**En-tête « eps-assistant · modèle prêt »** et réponses :
 
 ![Tâche 1 — réponse du modèle d'origine](captures/23-etape4-t1-modele-origine.png)
 
@@ -162,7 +162,7 @@ Le pipeline serait vert alors que le site est cassé : `docker compose up -d` la
 
 ### Tâche 5 — Mesure du gain
 
-📸 **Les deux lignes de rappel :**
+**Les deux lignes de rappel :**
 
 ![Tâche 5 — rappels des deux modèles](captures/32-etape4-t5-rappels.png)
 
@@ -245,7 +245,7 @@ Il faudrait corriger les exemples, réentraîner le modèle sur GPU, le reconver
 | Y a-t-il un club de robotique ? | Le Club Polyrobots | [43] [42] |
 | Explique le cloud en une phrase. | Une réponse générale | Aucune |
 
-📸 **Une réponse avec sa ligne « Sources » :**
+**Une réponse avec sa ligne « Sources » :**
 
 ![Tâche 5 — réponses avec leurs sources](captures/43-etape5-t5-reponses-sources.png)
 
@@ -253,7 +253,7 @@ Il faudrait corriger les exemples, réentraîner le modèle sur GPU, le reconver
 
 ### Tâche 6 — Les quatre rappels
 
-📸 **Sorties de `evaluer.py` :**
+**Sorties de `evaluer.py` :**
 
 ![Tâche 6 — llama3.2:3b avec et sans RAG](captures/45-etape5-t6-rappels-llama.png)
 
@@ -272,7 +272,7 @@ Le RAG fait plus que doubler le rappel du modèle d'origine, sans aucun entraîn
 - Ajout du thème `## Événements` à la fin de `app/connaissances.md` (commit `24c422c`), pipeline vert.
 - Après : « Le 14 novembre 2026, de 8 h à 16 h. », source **[54] Événements (0,72)**.
 
-📸 **La réponse sur la session TEF après le commit :**
+**La réponse sur la session TEF après le commit :**
 
 ![Tâche 7 — avant la modification](captures/47-etape5-t7-tef-avant.png)
 
