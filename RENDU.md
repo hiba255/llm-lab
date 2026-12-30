@@ -16,7 +16,7 @@
 ## Étape 1 — Repartir de zéro
 
 - 1.2 : le bloc de nettoyage a répondu `aucune` / `aucun` / `fait` pour les 6 parties : le compte était vide.
-- 1.3 : nouveau dépôt `hiba255/llm-lab` créé depuis le modèle de l'enseignant (`nevermind78/llm-lab`), en public. L'ancien dépôt a été renommé `llm-lab-ancien`.
+- 1.3 : nouveau dépôt `hiba255/llm-lab` créé depuis le modèle (`nevermind78/llm-lab`), en public. L'ancien dépôt a été renommé `llm-lab-ancien`.
 - 1.4 : vérification du compte.
 
 **Sortie des trois commandes de vérification** (numéro de compte, `Stack with id llm-lab does not exist`, ligne vide pour ECR) :
@@ -298,17 +298,60 @@ Aucun passage ne dépasse le seuil, donc la consigne (« si les informations ne 
 
 ## Évaluation 1 — Registre de modèles et déploiement par le pipeline
 
-1. Pourquoi le script ne télécharge-t-il rien quand le modèle est déjà dans Ollama ? Qu'est-ce que cela apporte pour un retour en arrière ?
+### Partie 1 — Le registre de modèles
 
-Le script vérifie d'abord avec ollama list si eps-assistant:v1 (nom + version) est déjà présent dans Ollama. Si oui, il saute le téléchargement (2 Go), la vérification et la création, et passe directement à la bascule du .env. Pour un retour en arrière, l'ancienne version est encore dans Ollama : revenir à v1 revient seulement à modifier MODEL= dans le .env et à redémarrer l'application. Le retour en arrière est donc presque instantané (quelques secondes au lieu de plusieurs minutes), sans trafic S3.
+Bucket S3 `llm-lab-modeles-324476822405` créé en `us-east-1`, avec le versionnage activé.
 
-2. Que se passe-t-il si MODEL_SHA256 ne correspond pas au fichier téléchargé ? Le .env est-il modifié ?
+**Sortie de `get-bucket-versioning`** (`"Status": "Enabled"`) :
 
-sha256sum -c échoue. Le script supprime le fichier téléchargé, affiche « Empreinte différente : fichier corrompu, ou MODEL_SHA256 faux. Déploiement annulé. » et s'arrête avec exit 1. Le job deploy passe au rouge. Le .env n'est pas modifié, car la bascule (les sed) se trouve après la vérification et n'est jamais atteinte. L'application continue donc de tourner avec l'ancien modèle, qui est sain.
+![Partie 1 — registre S3 avec versionnage](captures/50-eval1-p1-versioning.png)
 
-3. Le modèle est créé sous le nom eps-assistant:v1, et non eps-assistant. Pourquoi est-ce utile ?
+### Partie 2 — Publier la version v1
 
-Avec la version dans le nom (le « tag » :v1), plusieurs versions peuvent coexister dans Ollama (eps-assistant:v1, eps-assistant:v2, …) sans s'écraser. On sait exactement quelle version tourne : MODEL=eps-assistant:v1 dans le .env et dans /api/health. Le test « déjà présent ? » se fait version par version. Et le retour en arrière consiste juste à changer de nom, sans rien retélécharger. Avec un nom unique eps-assistant, chaque nouvelle version remplacerait la précédente.
+- Modèle de l'école téléchargé sur l'instance (1,87 Go en 14 s).
+- Empreinte SHA-256 : `08cf3dd18ab37ae4392fb490059ac1f1e30cf8935749f8a8d4a341b1cbf86d36`, identique à celle attendue.
+- Publié dans `s3://llm-lab-modeles-324476822405/eps-assistant/v1/model.gguf` (schéma `NOM/VERSION/model.gguf`), puis copie locale supprimée.
+
+**Sortie de `aws s3 ls`** :
+
+![Partie 2 — v1 dans le registre](captures/51-eval1-p2-s3-ls.png)
+
+```
+2026-12-30 16:30:48    1.9 GiB eps-assistant/v1/model.gguf
+```
+
+### Partie 3 — Décrire le modèle dans le dépôt
+
+Fichier `deploy/modele.env` créé (commit `33b78d8`) : `MODEL_NOM=eps-assistant`, `MODEL_VERSION=v1`, `MODEL_S3`, `MODEL_SHA256` et `SYSTEM_PROMPT`. Le fichier du modèle (2 Go) n'est pas dans Git : le dépôt ne contient que sa description.
+
+Remarque : les exécutions #16 à #19 sont restées bloquées en « Waiting for a runner to pick up this job... » (machine `ubuntu-latest` de GitHub), après l'incident GitHub Actions du 30 décembre 2026. Elles ont été annulées ; l'exécution #20 contient tous ces commits.
+
+### Partie 4 — Le script de déploiement
+
+Fichier `deploy/deployer_modele.sh` créé (commit `f8ae41e`).
+
+**1. Pourquoi le script ne télécharge-t-il rien quand le modèle est déjà dans Ollama ? Qu'est-ce que cela apporte pour un retour en arrière ?**
+Le script vérifie d'abord avec `ollama list` si `eps-assistant:v1` (nom + version) est déjà présent dans Ollama. Si oui, il saute le téléchargement (2 Go), la vérification et la création, et passe directement à la bascule du `.env`. Pour un retour en arrière, l'ancienne version est encore dans Ollama : revenir à v1 revient seulement à modifier `MODEL=` dans le `.env` et à redémarrer l'application. Le retour en arrière est donc presque instantané (quelques secondes au lieu de plusieurs minutes), sans trafic S3.
+
+**2. Que se passe-t-il si `MODEL_SHA256` ne correspond pas au fichier téléchargé ? Le `.env` est-il modifié ?**
+`sha256sum -c` échoue. Le script supprime le fichier téléchargé, affiche « Empreinte différente : fichier corrompu, ou MODEL_SHA256 faux. Déploiement annulé. » et s'arrête avec `exit 1`. Le job `deploy` passe au rouge. Le `.env` n'est pas modifié, car la bascule (les `sed`) se trouve après la vérification et n'est jamais atteinte. L'application continue donc de tourner avec l'ancien modèle, qui est sain.
+
+**3. Le modèle est créé sous le nom `eps-assistant:v1`, et non `eps-assistant`. Pourquoi est-ce utile ?**
+Avec la version dans le nom (le « tag » `:v1`), plusieurs versions peuvent coexister dans Ollama (`eps-assistant:v1`, `eps-assistant:v2`, …) sans s'écraser. On sait exactement quelle version tourne : `MODEL=eps-assistant:v1` dans le `.env` et dans `/api/health`. Le test « déjà présent ? » se fait version par version. Et le retour en arrière consiste juste à changer de nom, sans rien retélécharger. Avec un nom unique `eps-assistant`, chaque nouvelle version remplacerait la précédente.
+
+### Partie 5 — Brancher le script dans le pipeline
+
+`.github/workflows/ci-cd.yml` remplacé (commit `507f976`) : nouvelle étape « Déployer le modèle décrit dans deploy/modele.env » (`bash deploy/deployer_modele.sh`), et vérification qui contrôle la version **et** le modèle en service.
+
+*(à compléter quand l'exécution #20 est verte)*
+
+**L'étape « Déployer le modèle » dépliée :**
+
+![Partie 5 — étape Déployer le modèle](captures/52-eval1-p5-deployer-modele.png)
+
+**L'en-tête « eps-assistant:v1 · modèle prêt » :**
+
+![Partie 5 — en-tête eps-assistant:v1](captures/53-eval1-p5-entete-v1.png)
 
 ## Évaluation 2 — Une version v2, et le retour arrière
 
