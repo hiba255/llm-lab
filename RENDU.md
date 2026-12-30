@@ -298,7 +298,17 @@ Aucun passage ne dépasse le seuil, donc la consigne (« si les informations ne 
 
 ## Évaluation 1 — Registre de modèles et déploiement par le pipeline
 
-*(à compléter : parties 1 à 5)*
+1. Pourquoi le script ne télécharge-t-il rien quand le modèle est déjà dans Ollama ? Qu'est-ce que cela apporte pour un retour en arrière ?
+
+Le script vérifie d'abord avec ollama list si eps-assistant:v1 (nom + version) est déjà présent dans Ollama. Si oui, il saute le téléchargement (2 Go), la vérification et la création, et passe directement à la bascule du .env. Pour un retour en arrière, l'ancienne version est encore dans Ollama : revenir à v1 revient seulement à modifier MODEL= dans le .env et à redémarrer l'application. Le retour en arrière est donc presque instantané (quelques secondes au lieu de plusieurs minutes), sans trafic S3.
+
+2. Que se passe-t-il si MODEL_SHA256 ne correspond pas au fichier téléchargé ? Le .env est-il modifié ?
+
+sha256sum -c échoue. Le script supprime le fichier téléchargé, affiche « Empreinte différente : fichier corrompu, ou MODEL_SHA256 faux. Déploiement annulé. » et s'arrête avec exit 1. Le job deploy passe au rouge. Le .env n'est pas modifié, car la bascule (les sed) se trouve après la vérification et n'est jamais atteinte. L'application continue donc de tourner avec l'ancien modèle, qui est sain.
+
+3. Le modèle est créé sous le nom eps-assistant:v1, et non eps-assistant. Pourquoi est-ce utile ?
+
+Avec la version dans le nom (le « tag » :v1), plusieurs versions peuvent coexister dans Ollama (eps-assistant:v1, eps-assistant:v2, …) sans s'écraser. On sait exactement quelle version tourne : MODEL=eps-assistant:v1 dans le .env et dans /api/health. Le test « déjà présent ? » se fait version par version. Et le retour en arrière consiste juste à changer de nom, sans rien retélécharger. Avec un nom unique eps-assistant, chaque nouvelle version remplacerait la précédente.
 
 ## Évaluation 2 — Une version v2, et le retour arrière
 
